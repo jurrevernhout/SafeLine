@@ -10,6 +10,9 @@ output.ttl
 
 # Data files (sensitive)
 reports.csv
+reports.csv.enc
+reports.csv.enc.lock
+reports.csv.enc.tmp
 *.db
 *.sqlite
 
