@@ -63,7 +63,7 @@ SELECT ?year (COUNT(?incident) AS ?count)
 WHERE {
   ?incident a sord:SexualViolenceIncident ;
             sord:incidentDate ?date .
-  BIND(SUBSTR(?date, 1, 4) AS ?year)
+  BIND(SUBSTR(STR(?date), 1, 4) AS ?year)
   FILTER(REGEX(?year, "^[0-9]{4}$"))
 }
 GROUP BY ?year

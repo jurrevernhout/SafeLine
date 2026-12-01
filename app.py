@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, redirect, url_for, session, j
 import csv
 import io
 import os
+from urllib.parse import urlparse
 import requests
 from requests.auth import HTTPBasicAuth
 from dotenv import load_dotenv
@@ -64,11 +65,22 @@ def set_security_headers(response):
     return response
 
 
+# Hosts where plain http:// is allowed: traffic to them never leaves this machine
+# (e.g. a local AllegroGraph started with docker compose).
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
 def require_https(url, service_name):
-    """Refuse to talk to an upstream service over anything other than HTTPS."""
-    if not url or not url.lower().startswith("https://"):
-        raise ValueError(f"{service_name} URL must use https:// (got: {url!r})")
-    return url
+    """Refuse to talk to an upstream service over anything other than HTTPS.
+
+    Exception: http:// to this machine itself (loopback), for local development.
+    """
+    parsed = urlparse(url or "")
+    if parsed.scheme.lower() == "https":
+        return url
+    if parsed.scheme.lower() == "http" and parsed.hostname in LOOPBACK_HOSTS:
+        return url
+    raise ValueError(f"{service_name} URL must use https:// (got: {url!r})")
 
 # Reports are stored encrypted at rest (Fernet). Plaintext only exists in memory.
 LEGACY_PLAINTEXT_CSV = "reports.csv"
@@ -239,10 +251,13 @@ def convert_and_upload_allegrograph():
         headers = {"Content-Type": "text/turtle"}
         auth = HTTPBasicAuth(AG_USER, AG_PASSWORD)
         
-        # Allegrograph uses POST to /statements for inserting new data.
+        # PUT to /statements replaces ALL statements in the repository (POST would
+        # only append). The full de-identified dataset is sent each time, so an
+        # updated report replaces its old version instead of piling up next to it
+        # (R3.9), and data from older uploads is cleared.
         # verify: TLS certificate is always checked. allow_redirects=False so a
         # redirect can never silently downgrade the upload (and credentials) to HTTP.
-        resp = requests.post(
+        resp = requests.put(
             data_url, data=ttl_data, headers=headers, auth=auth, timeout=20,
             verify=UPSTREAM_CA_BUNDLE, allow_redirects=False,
         )

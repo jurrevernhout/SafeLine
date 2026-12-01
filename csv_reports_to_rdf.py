@@ -2,15 +2,18 @@ import csv
 import io
 from rdflib import Graph, Namespace, Literal, RDF, XSD, URIRef
 
+from deidentify import deidentify_row, load_key
+
 BASE = "http://fieldlab2.org/data/"
 SORD = Namespace("http://fieldlab2.org/ontology/sord#")
 SCHEMA = Namespace("http://schema.org/")
 GEO = Namespace("http://www.w3.org/2003/01/geo/wgs84_pos#")
 
 def convert(csv_file, output_file):
-    """Convert a plaintext CSV file to a Turtle file (CLI / legacy use)."""
+    """Convert a plaintext CSV file to a de-identified Turtle file (CLI / legacy use)."""
+    key = load_key()
     with open(csv_file, newline="", encoding="utf-8") as f:
-        g = _build_graph(f)
+        g = _build_graph(f, key)
     g.serialize(destination=output_file, format="turtle")
 
 
@@ -18,11 +21,20 @@ def convert_text(csv_text):
     """Convert CSV content (already decrypted, in memory) to a Turtle string.
 
     Nothing is written to disk, so no plaintext copy of the reports is left behind.
+    Every row is de-identified first (R3.4); raises DeidentificationError if
+    DEID_KEY is not set, so nothing identifiable is ever uploaded.
     """
-    return _build_graph(io.StringIO(csv_text)).serialize(format="turtle")
+    key = load_key()
+    return _build_graph(io.StringIO(csv_text), key).serialize(format="turtle")
 
 
-def _build_graph(f):
+def _build_graph(f, key):
+    """Build the RDF graph from de-identified rows only.
+
+    The raw CSV row is never read below this point: everything comes from
+    `row = deidentify_row(raw_row, key)`, which only contains fields that
+    have a rule in deidentify.DEID_RULES.
+    """
     g = Graph()
     g.bind("sord", SORD)
     g.bind("schema", SCHEMA)
@@ -30,8 +42,9 @@ def _build_graph(f):
 
     reader = csv.DictReader(f)
 
-    for row in reader:
-        incident_id = row.get("incident_id")
+    for raw_row in reader:
+        row = deidentify_row(raw_row, key)
+        incident_id = row.get("incident_id")  # already a pseudonym (SL-...)
         if not incident_id:
             continue  # skip empty rows
 
@@ -54,12 +67,16 @@ def _build_graph(f):
         if row.get("input_by"):
             g.add((incident_uri, SORD.inputBy, Literal(row["input_by"])))
         if row.get("date_received"):
-            g.add((incident_uri, SORD.dateReportReceived, Literal(row["date_received"], datatype=XSD.date)))
+            g.add((incident_uri, SORD.dateReportReceived, Literal(row["date_received"], datatype=XSD.gYearMonth)))
         if row.get("date_recorded"):
-            g.add((incident_uri, SORD.dateReportRecorded, Literal(row["date_recorded"], datatype=XSD.date)))
+            g.add((incident_uri, SORD.dateReportRecorded, Literal(row["date_recorded"], datatype=XSD.gYearMonth)))
         
+        # Band like "1-6 months" (replaces the exact date_received)
+        if row.get("reporting_delay"):
+            g.add((incident_uri, SORD.reportingDelay, Literal(row["reporting_delay"])))
+
         if row.get("incident_date"):
-            g.add((incident_uri, SORD.incidentDate, Literal(row["incident_date"], datatype=XSD.date)))
+            g.add((incident_uri, SORD.incidentDate, Literal(row["incident_date"], datatype=XSD.gYearMonth)))
         
         # Map time range to schema.org temporal tracking
         if row.get("incident_time_range") and row["incident_time_range"] != "Unknown":
@@ -101,8 +118,9 @@ def _build_graph(f):
 
         if row.get("num_victims") and row["num_victims"] != "None":
             g.add((incident_uri, SORD.numberOfVictims, Literal(int(float(row["num_victims"])))))
-        if row.get("victim_age") and row["victim_age"] != "None":
-            g.add((victim_uri, SORD.age, Literal(int(float(row["victim_age"])))))
+        # Age band (e.g. "18-24"), not the exact age
+        if row.get("victim_age"):
+            g.add((victim_uri, SORD.ageGroup, Literal(row["victim_age"])))
         if row.get("victim_gender"):
             g.add((victim_uri, SORD.gender, Literal(row["victim_gender"])))
 
@@ -126,7 +144,7 @@ def _build_graph(f):
         if row.get("pub_type"):
             g.add((pub_uri, SORD.publicationType, Literal(row["pub_type"])))
         if row.get("pub_date"):
-            g.add((pub_uri, SCHEMA.datePublished, Literal(row["pub_date"], datatype=XSD.date)))
+            g.add((pub_uri, SCHEMA.datePublished, Literal(row["pub_date"], datatype=XSD.gYearMonth)))
         if row.get("pub_link"):
             g.add((pub_uri, SCHEMA.url, Literal(row["pub_link"])))
 
