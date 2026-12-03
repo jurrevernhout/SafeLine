@@ -80,8 +80,9 @@ sord:recordedDate a owl:DatatypeProperty ;
 
 sord:incidentDate a owl:DatatypeProperty ;
     rdfs:label "incident date"@en ;
+    rdfs:comment "Month of the incident (de-identified, R3.4)."@en ;
     rdfs:domain sord:SexualViolenceIncident ;
-    rdfs:range xsd:string .
+    rdfs:range xsd:gYearMonth .
 
 sord:incidentType a owl:DatatypeProperty ;
     rdfs:label "incident type"@en ;
@@ -140,6 +141,12 @@ sord:age a owl:DatatypeProperty ;
     rdfs:label "age"@en ;
     rdfs:range xsd:integer .
 
+sord:ageGroup a owl:DatatypeProperty ;
+    rdfs:label "age group"@en ;
+    rdfs:comment "Age band of the victim, e.g. \"18-24\" (de-identified replacement for sord:age, R3.4)."@en ;
+    rdfs:domain sord:Victim ;
+    rdfs:range xsd:string .
+
 sord:gender a owl:DatatypeProperty ;
     rdfs:label "gender"@en ;
     rdfs:range xsd:string .
@@ -196,4 +203,16 @@ sord:inputBy a owl:DatatypeProperty ;
 
 sord:dateReportReceived a owl:DatatypeProperty ;
     rdfs:label "date report received"@en ;
-    rdfs:range xsd:date .
+    rdfs:comment "Month the report was received (de-identified, R3.4)."@en ;
+    rdfs:range xsd:gYearMonth .
+
+sord:reportingDelay a owl:DatatypeProperty ;
+    rdfs:label "reporting delay"@en ;
+    rdfs:comment "Time between incident and report received, as a band: \"<1 month\", \"1-6 months\" or \">6 months\" (de-identified replacement for the exact dates, R3.4)."@en ;
+    rdfs:domain sord:SexualViolenceIncident ;
+    rdfs:range xsd:string .
+
+sord:dateReportRecorded a owl:DatatypeProperty ;
+    rdfs:label "date report recorded"@en ;
+    rdfs:comment "Month the report was recorded (de-identified, R3.4)."@en ;
+    rdfs:range xsd:gYearMonth .
