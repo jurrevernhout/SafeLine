@@ -40,7 +40,7 @@ def main(disposable_graph=None):
     # The Flask test client calls real routes in this process. Only the CSV and
     # graph names are temporary; SPARQL updates go to the actual local server.
     with TemporaryDirectory() as temp, patch.object(web, "CSV_FILE", str(Path(temp) / "test.csv")), \
-         patch.dict(os.environ, AG_RELEASE_GRAPH=target, SAFELINE_RELEASE_CSV="", HDS_MODEL_SOURCE="ontology/hds-cdm.ttl", SAFELINE_EXTENSION="", SAFELINE_DIRECT_MAPPING="", HDS_SHARED_SHAPES=""), \
+         patch.dict(os.environ, AG_RELEASE_GRAPH=target, SAFELINE_RELEASE_CSV="", HDS_MODEL_SOURCE="ontology/hds-cdm.ttl", SAFELINE_DIRECT_MAPPING="", HDS_SHARED_SHAPES=""), \
          patch.dict(web.app.config, SECRET_KEY="synthetic-test"):
         aggregate = (ROOT / "queries/hds-incident-counts.rq").read_text(encoding="utf-8")
         client = web.app.test_client()

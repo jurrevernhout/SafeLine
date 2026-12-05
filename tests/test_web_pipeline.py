@@ -7,10 +7,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from rdflib import Dataset, Literal, URIRef
+from rdflib import Dataset, FOAF, Literal, RDF, URIRef
 
 import app as web
-from hds_mapping import ROOT, load_profile
+from csv_reports_to_rdf import BASE, validated_graph
+from hds_mapping import HDS, ROOT, load_profile
 from hds_model import DEFAULT_MODEL
 
 PUBLISH = "/convert_and_upload_allegrograph"
@@ -23,7 +24,7 @@ class WebPipelineTest(unittest.TestCase):
         self.folder = Path(self.enterContext(TemporaryDirectory()))
         self.csv = self.folder / "reports.csv"
         self.enterContext(patch.dict(os.environ, HDS_MODEL_SOURCE=str(DEFAULT_MODEL),
-            HDS_MODEL_REFRESH_SECONDS="0", HDS_SHARED_SHAPES="", SAFELINE_EXTENSION="",
+            HDS_MODEL_REFRESH_SECONDS="0", HDS_SHARED_SHAPES="",
             SAFELINE_DIRECT_MAPPING="", SAFELINE_RELEASE_CSV="", AG_RELEASE_GRAPH=str(RELEASE)))
         self.enterContext(patch.multiple(web, CSV_FILE=str(self.csv), REPORTER_PASS="report",
             REVIEWER_PASS="review", ADMIN_PASS="inspect", AG_BASE_URL="http://127.0.0.1:1",
@@ -82,9 +83,11 @@ class WebPipelineTest(unittest.TestCase):
 
     def test_valid_submission_preserves_an_older_csv_record(self):
         """Save a new report next to an older report with a shorter, differently ordered header."""
-        self.csv.write_text("town,incident_id\nLeiden,OLD\n", encoding="utf-8")
+        self.csv.write_text("town,incident_id,pub_link\nLeiden,OLD,  \n", encoding="utf-8")
         self.login("reporter", "report")
-        response = self.client.post("/submit", data={"incident_id": "NEW", "incident_date": "2026-01-02"})
+        response = self.client.post("/submit", data={
+            "incident_id": "NEW", "incident_date": "2026-01-02", "pub_type": "Bulletin"
+        })
         self.assertEqual(response.status_code, 200)
         # DictReader matches cells by column name, even after the header has grown.
         with self.csv.open(encoding="utf-8", newline="") as source:
@@ -92,6 +95,12 @@ class WebPipelineTest(unittest.TestCase):
         self.assertEqual((old["incident_id"], old["town"]), ("OLD", "Leiden"))
         self.assertEqual((new["incident_id"], new["incident_date"]), ("NEW", "2026-01-02"))
         self.assertTrue(new["date_recorded"])
+
+        # Only NEW supplies a source. Check both the link and the document itself.
+        graph = validated_graph(self.csv)
+        document = URIRef(BASE + "publication_NEW")
+        self.assertEqual(list(graph.subjects(RDF.type, FOAF.Document)), [document])
+        self.assertEqual(list(graph.subject_objects(HDS.sourceDocument)), [(URIRef(BASE + "NEW"), document)])
 
     def test_invalid_submission_leaves_saved_reports_untouched(self):
         """The server rejects an age beyond the configured limit before it writes the CSV."""
