@@ -3,43 +3,44 @@
 @prefix hds: <https://vodan-development.github.io/HDS-Centralized-Common-Data-Model/hds-cdm.ttl#> .
 @prefix schema: <http://schema.org/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-@prefix safeline: <urn:safeline:extension:> .
+@prefix dc: <http://purl.org/dc/elements/1.1/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
 
 data:TEST a hds:Incident ;
     dcterms:description "test-short_desc" ;
-    safeline:dateReportReceived "2024-02-29"^^xsd:date ;
-    safeline:dateReportRecorded "2024-02-29"^^xsd:date ;
+    hds:dateReportReceived "2024-02-29"^^xsd:date ;
+    hds:dateReportRecorded "2024-02-29"^^xsd:date ;
     schema:location data:location_TEST ;
-    safeline:hasPerpetrator data:perp_TEST ;
-    safeline:hasSource data:publication_TEST ;
-    safeline:hasVictim data:victim_TEST ;
-    safeline:incidentDate "2024-02-29"^^xsd:date ;
+    hds:perpetratorDetails data:perp_TEST ;
+    hds:sourceDocument data:publication_TEST ;
+    hds:victimDetails data:victim_TEST ;
+    hds:incidentDate "2024-02-29"^^xsd:date ;
     hds:incidentDomain hds:sexualViolence ;
-    safeline:inputBy "test-input_by" ;
-    safeline:organisationId "test-org_id" ;
-    safeline:temporal "Night" ;
+    hds:enteredByText "test-input_by" ;
+    hds:reportingOrganisationId "test-org_id" ;
+    hds:timeOfDay "Night" ;
     hds:victimCount 2 ;
-    safeline:violenceType "Sexual Assault" .
+    hds:violenceType "Sexual Assault" .
 
 data:location_TEST a dcterms:Location ;
     geo:lat "23.0"^^xsd:float ;
     geo:long "12.0"^^xsd:float ;
-    safeline:camp "test-camp" ;
-    safeline:country "test-country" ;
-    safeline:state "test-state" ;
-    safeline:town "test-town" ;
-    safeline:village "test-village" .
+    hds:campName "test-camp" ;
+    hds:countryName "test-country" ;
+    hds:stateName "test-state" ;
+    hds:townName "test-town" ;
+    hds:villageName "test-village" .
 
-data:perp_TEST a safeline:Perpetrator ;
-    safeline:affiliation "test-perp_affiliation" ;
-    safeline:numberOfPerpetrators 1 .
+data:perp_TEST a hds:PerpetratorDetails ;
+    hds:reportedAffiliation "test-perp_affiliation" ;
+    hds:perpetratorCount 1 .
 
-data:publication_TEST a safeline:Publication ;
+data:publication_TEST a foaf:Document ;
     schema:datePublished "2024-02-29"^^xsd:date ;
-    safeline:publicationType "test-pub_type" ;
-    safeline:url "test-pub_link" .
+    dc:type "test-pub_type" ;
+    hds:sourceLocator "test-pub_link" .
 
-data:victim_TEST a safeline:Victim ;
-    safeline:age 35 ;
-    safeline:gender "Unknown" .
+data:victim_TEST a hds:VictimDetails ;
+    hds:reportedAgeYears 35 ;
+    hds:reportedGender "Unknown" .

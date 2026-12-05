@@ -81,12 +81,11 @@ def main():
         target = "urn:safeline:test:" + run_id.hex
         other = target + ":other"
         query = f"""
-            PREFIX safeline: <urn:safeline:extension:>
             PREFIX hds: <https://vodan-development.github.io/HDS-Centralized-Common-Data-Model/hds-cdm.ttl#>
             ASK {{
               GRAPH <{target}> {{
                 <http://fieldlab2.org/data/TEST-01> a hds:Incident ;
-                    hds:victimCount 3 ; safeline:violenceType "Sexual Assault" .
+                    hds:victimCount 3 ; hds:violenceType "Sexual Assault" .
               }}
               GRAPH <{other}> {{ <{other}> a <{other}> }}
             }}

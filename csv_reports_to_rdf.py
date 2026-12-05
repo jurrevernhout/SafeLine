@@ -1,11 +1,11 @@
-"""Translate one approved CSV release directly to the shared and SafeLine RDF vocabulary."""
+"""Translate an approved CSV release directly to the shared HDS vocabulary."""
 import csv
 from urllib.parse import quote
 
 from pyshacl import validate
 from schema import parse_value
 from report_csv import ReportCsvError, read_header, read_records
-from hds_mapping import HDS, SAFELINE, GEO, SCHEMA, load_profile, property_iri
+from hds_mapping import HDS, GEO, SCHEMA, load_profile, property_iri
 from hds_model import load_active_model
 from rdflib import Graph, Literal, RDF, SH, XSD, URIRef
 
@@ -44,19 +44,19 @@ def csv_to_hds_graph(csv_file, profile):
                 raise ValueError("Incident ID conflicts with the related entity namespace")
             incident = URIRef(BASE + identifier)
             subjects = {}
-            # Each related resource gets a stable ID and a link from the incident. The JSON names its class.
+            # Prepare stable identifiers. An identifier alone adds nothing to the graph.
             for name, entity in entities.items():
                 subject = incident
                 if "link" in entity:
                     subject = URIRef(BASE + entity["idPrefix"] + identifier)
-                    graph.add((incident, property_iri(entity["link"]), subject))
                 subjects[name] = subject
-                graph.add((subject, RDF.type, property_iri(entity["class"])))
 
             for column, predicate in bindings.items():
                 definition = profile["fields"][column]
                 value = row.get(column)
                 if value is None or value == "":
+                    continue
+                if definition["entity"] == "Publication" and not value.strip():
                     continue
                 if value == definition.get("legacyMissing"):
                     continue
@@ -77,10 +77,20 @@ def csv_to_hds_graph(csv_file, profile):
                     literal = Literal(parsed, datatype=datatype, normalize=datatype != XSD.dateTime)
                 subject = subjects[definition["entity"]]
                 graph.add((subject, predicate, literal))
-                if (subject == incident and predicate == SAFELINE.violenceType
+                if (subject == incident and predicate == HDS.violenceType
                         and str(literal) in profile["sexualViolenceCategories"]):
                     # This approved local violence category also has an official, broader HDS classification.
                     graph.add((incident, HDS.incidentDomain, HDS.sexualViolence))
+
+            # Add the class and link after writing the fields. In RDFLib, None
+            # matches any property or value. A document with no fields is omitted.
+            for name, entity in entities.items():
+                subject = subjects[name]
+                if name == "Publication" and (subject, None, None) not in graph:
+                    continue
+                graph.add((subject, RDF.type, property_iri(entity["class"])))
+                if "link" in entity:
+                    graph.add((incident, property_iri(entity["link"]), subject))
     return graph
 
 
