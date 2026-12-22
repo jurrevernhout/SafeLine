@@ -19,8 +19,8 @@ PREFIXES = {"hds": HDS, "dc": DC, "foaf": FOAF, "schema": SCHEMA, "geo": GEO, "d
 def project_settings():
     """Read the project .env file, then apply process environment values. Return the resulting settings."""
     # dotenv_values reads key/value pairs without putting secrets into the process environment.
-    settings = dotenv_values(ROOT / ".env")
-    settings.update(os.environ)
+    settings = dict(os.environ)
+    settings.update(dotenv_values(ROOT / ".env"))
     return settings
 
 
